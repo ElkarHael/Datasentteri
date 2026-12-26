@@ -298,7 +298,7 @@
       <!-- 1. Magneettitaulu -->
       <section class="card">
         <h2>1. Magneettikirjaintaulu</h2>
-        <p class="sub">Valitse ensin, mitä nimeä sommittelet. Pankissa on täsmälleen kunkin nimen kirjaimet ilman ylimääräisiä kirjaimia. Klikkaa kirjainta siirtääksesi sen riville (tai raahaa tietokoneella).</p>
+        <p class="sub">Valitse ensin, mitä nimeä sommittelet. Alla olevassa yhteisessä kirjainpankissa on täsmälleen kaikkien kolmen nimen kirjaimet ilman ylimääräisiä kirjaimia. Klikkaa kirjainta siirtääksesi sen riville (tai raahaa tietokoneella).</p>
 
         <div class="tabs" role="tablist">
           <button class="tab-btn active" type="button" data-slot="0">1. nimi (kutsumanimi)</button>
@@ -422,11 +422,7 @@
 
     let activeSlot = 0;
     const slotWords = [[], [], []]; // tallennetut kirjaimet kullekin nimelle
-    const slotBanks = SECRET_NAMES.map((name) => {
-      const letters = name.split("").map((ch, idx) => ({ id: `${ch}-${idx}`, letter: ch }));
-      shuffleArray(letters);
-      return letters;
-    });
+    let sharedBank = [];
 
     let unlockedHintCount = loadUnlockedHintCount();
     let hostUnlocked = false;
@@ -441,6 +437,9 @@
         [arr[i], arr[j]] = [arr[j], arr[i]];
       }
     }
+
+    sharedBank = SECRET_NAMES.join("").split("").map((ch, idx) => ({ id: `L-${idx}-${ch}`, letter: ch }));
+    shuffleArray(sharedBank);
 
     function loadUnlockedHintCount() {
       const val = parseInt(localStorage.getItem(STORAGE_KEY_HINTS) || "0", 10);
@@ -483,13 +482,16 @@
       targetZone.innerHTML = "";
       bankZone.innerHTML = "";
 
-      const placedIds = new Set(slotWords[activeSlot].map((i) => i.id));
+      const placedIds = new Set();
+      slotWords.forEach((word) => {
+        word.forEach((item) => placedIds.add(item.id));
+      });
 
       slotWords[activeSlot].forEach((item) => {
         targetZone.appendChild(createTile(item.letter, item.id, true));
       });
 
-      slotBanks[activeSlot].forEach((item) => {
+      sharedBank.forEach((item) => {
         if (!placedIds.has(item.id)) {
           bankZone.appendChild(createTile(item.letter, item.id, false));
         }
@@ -537,7 +539,7 @@
     });
 
     document.getElementById("shuffleBtn").addEventListener("click", () => {
-      shuffleArray(slotBanks[activeSlot]);
+      shuffleArray(sharedBank);
       renderBoard();
     });
 
@@ -634,4 +636,4 @@
       }
     });
 
-    document.getElementById("resetGuessesBtn").addEventListener("click"
+    document.getElementById(
