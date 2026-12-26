@@ -330,19 +330,18 @@
       <!-- 3. Veikkauskirja -->
       <section class="card">
         <h2>3. Jätä oma veikkaus</h2>
-        <p class="sub">Veikkaa kaikkia kolmea nimeä. Veikkaukset tallentuvat tähän selaimeen.</p>
+        <p class="sub">Veikkaa kaikkia kolmea nimeä. Veikkaukset tallentuvat yhteiseen listaan, jonka kaikki vieraat näkevät.</p>
         <form id="guessForm">
-          <input id="guestName" type="text" placeholder="Nimesi (esim. Mummi)" required style="margin-bottom: 10px;" />
+          <input id="guestName" type="text" maxlength="80" placeholder="Nimesi (esim. Mummi)" required style="margin-bottom: 10px;" />
           <div class="form-grid">
-            <input id="guess1" type="text" placeholder="1. nimi" required />
-            <input id="guess2" type="text" placeholder="2. nimi" required />
-            <input id="guess3" type="text" placeholder="3. nimi" required />
+            <input id="guess1" type="text" maxlength="100" placeholder="1. nimi" required />
+            <input id="guess2" type="text" maxlength="100" placeholder="2. nimi" required />
+            <input id="guess3" type="text" maxlength="100" placeholder="3. nimi" required />
           </div>
-          <textarea id="note" placeholder="Perustelu tai tervehdys vauvalle (valinnainen)"></textarea>
+          <textarea id="note" maxlength="1000" placeholder="Perustelu tai tervehdys vauvalle (valinnainen)"></textarea>
           <div class="controls">
             <button class="primary" type="submit">Tallenna veikkaus</button>
             <button id="copyBtn" type="button">Kopioi kooste</button>
-            <button id="resetGuessesBtn" type="button">Tyhjennä lista</button>
             <span id="copyStatus" class="status"></span>
           </div>
         </form>
@@ -378,6 +377,8 @@
     // MUOKATTAVAT ASETUKSET
     // ==============================
     const HOST_PIN = "2026";
+    const SUPABASE_URL = "https://vkwmcgivlewbpmtxqycz.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_GIuSMbACCfslWJjSK3tDYw_POM6zG09";
 
     // Kaikki kolme nimeä (voit vaihtaa vapaasti ennen juhlia)
     const SECRET_NAMES = [
@@ -420,7 +421,6 @@
       "N","N","O","O","P","R","R","S","S","T","T","U","V"
     ];
 
-    const STORAGE_KEY_GUESSES = "nimiaiset_veikkaukset_v2";
     const STORAGE_KEY_HINTS = "nimiaiset_vihjeet_unlocked_v2";
 
     // ==============================
@@ -576,18 +576,12 @@
     // ==============================
     const form = document.getElementById("guessForm");
     const guessesWrap = document.getElementById("guesses");
+    const copyStatus = document.getElementById("copyStatus");
+    let guesses = [];
 
-    function loadGuesses() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_GUESSES) || "[]"); }
-      catch { return []; }
-    }
-    function saveGuesses(list) {
-      localStorage.setItem(STORAGE_KEY_GUESSES, JSON.stringify(list));
-    }
     function renderGuesses() {
-      const list = loadGuesses();
       guessesWrap.innerHTML = "";
-      list.forEach((g) => {
+      guesses.forEach((g) => {
         const item = document.createElement("div");
         item.className = "guess-item";
         item.innerHTML = `
@@ -598,13 +592,42 @@
         guessesWrap.appendChild(item);
       });
     }
+
+    function supabaseHeaders(extra = {}) {
+      return {
+        apikey: SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+        ...extra
+      };
+    }
+
+    async function fetchGuesses() {
+      if (SUPABASE_URL.includes("YOUR_PROJECT_ID") || SUPABASE_ANON_KEY.includes("YOUR_")) {
+        throw new Error("Supabasea ei ole vielä määritetty. Aseta projektin URL ja julkinen avain koodin asetuksiin.");
+      }
+
+      const response = await fetch(
+        `${SUPABASE_URL}/rest/v1/guesses?select=guest,g1,g2,g3,note,created_at&order=created_at.desc`,
+        { headers: supabaseHeaders() }
+      );
+      if (!response.ok) {
+        throw new Error(`Veikkausten lataus epäonnistui (${response.status}). Tarkista Supabase-taulun ja RLS-käytäntöjen asetukset.`);
+      }
+      guesses = await response.json();
+      renderGuesses();
+    }
+
+    function showGuessError(error) {
+      copyStatus.textContent = error.message || "Veikkausten tallennus tai lataus epäonnistui.";
+    }
+
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (m) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
     }
 
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const guest = document.getElementById("guestName").value.trim();
       const g1 = document.getElementById("guess1").value.trim();
@@ -612,28 +635,38 @@
       const g3 = document.getElementById("guess3").value.trim();
       const note = document.getElementById("note").value.trim();
       if (!guest || !g1 || !g2 || !g3) return;
-      const list = loadGuesses();
-      list.unshift({ guest, g1, g2, g3, note });
-      saveGuesses(list);
+      const submitButton = form.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      copyStatus.textContent = "Tallennetaan...";
+      try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/guesses`, {
+          method: "POST",
+          headers: supabaseHeaders({ Prefer: "return=representation" }),
+          body: JSON.stringify({ guest, g1, g2, g3, note })
+        });
+        if (!response.ok) {
+          throw new Error(`Veikkauksen tallennus epäonnistui (${response.status}). Yritä myöhemmin uudelleen.`);
+        }
+        const [savedGuess] = await response.json();
+        guesses.unshift(savedGuess);
+        copyStatus.textContent = "Veikkaus tallennettu.";
+        form.reset();
+      } catch (error) {
+        showGuessError(error);
+      } finally {
+        submitButton.disabled = false;
+      }
       renderGuesses();
-      form.reset();
     });
 
     document.getElementById("copyBtn").addEventListener("click", async () => {
-      const list = loadGuesses();
-      const text = list.map((g) => `${g.guest}: ${g.g1} ${g.g2} ${g.g3}${g.note ? ` (${g.note})` : ""}`).join("\n");
-      const status = document.getElementById("copyStatus");
+      const text = guesses.map((g) => `${g.guest}: ${g.g1} ${g.g2} ${g.g3}${g.note ? ` (${g.note})` : ""}`).join("\n");
       try {
         await navigator.clipboard.writeText(text || "Ei vielä veikkauksia.");
-        status.textContent = "Kopioitu leikepöydälle.";
+        copyStatus.textContent = "Kopioitu leikepöydälle.";
       } catch {
-        status.textContent = "Kopiointi ei onnistunut tällä selaimella.";
+        copyStatus.textContent = "Kopiointi ei onnistunut tällä selaimella.";
       }
-    });
-
-    document.getElementById("resetGuessesBtn").addEventListener("click", () => {
-      localStorage.removeItem(STORAGE_KEY_GUESSES);
-      renderGuesses();
     });
 
     // ==============================
@@ -696,7 +729,8 @@
     // Käynnistys
     renderBoard();
     renderHints();
-    renderGuesses();
+    fetchGuesses().catch(showGuessError);
+    window.setInterval(() => fetchGuesses().catch(showGuessError), 15000);
   </script>
 </body>
 </html>
