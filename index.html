@@ -441,12 +441,35 @@
     sharedBank = SECRET_NAMES.join("").split("").map((ch, idx) => ({ id: `L-${idx}-${ch}`, letter: ch }));
     shuffleArray(sharedBank);
 
+    function safeStorageGet(key, fallback = "") {
+      try {
+        return window.localStorage.getItem(key) ?? fallback;
+      } catch {
+        return fallback;
+      }
+    }
+    function safeStorageSet(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch {
+        // Ohita jos selain estää localStoragen
+      }
+    }
+    function safeStorageRemove(key) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        // Ohita jos selain estää localStoragen
+      }
+    }
+
     function loadUnlockedHintCount() {
-      const val = parseInt(localStorage.getItem(STORAGE_KEY_HINTS) || "0", 10);
+      const raw = safeStorageGet(STORAGE_KEY_HINTS, "0");
+      const val = parseInt(raw, 10);
       return Number.isFinite(val) ? Math.max(0, Math.min(val, HINTS.length)) : 0;
     }
     function saveUnlockedHintCount() {
-      localStorage.setItem(STORAGE_KEY_HINTS, String(unlockedHintCount));
+      safeStorageSet(STORAGE_KEY_HINTS, String(unlockedHintCount));
     }
 
     // ==============================
@@ -583,11 +606,11 @@
     const guessesWrap = document.getElementById("guesses");
 
     function loadGuesses() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_GUESSES) || "[]"); }
+      try { return JSON.parse(safeStorageGet(STORAGE_KEY_GUESSES, "[]")); }
       catch { return []; }
     }
     function saveGuesses(list) {
-      localStorage.setItem(STORAGE_KEY_GUESSES, JSON.stringify(list));
+      safeStorageSet(STORAGE_KEY_GUESSES, JSON.stringify(list));
     }
     function renderGuesses() {
       const list = loadGuesses();
@@ -624,16 +647,4 @@
       form.reset();
     });
 
-    document.getElementById("copyBtn").addEventListener("click", async () => {
-      const list = loadGuesses();
-      const text = list.map((g) => `${g.guest}: ${g.g1} ${g.g2} ${g.g3}${g.note ? ` (${g.note})` : ""}`).join("\n");
-      const status = document.getElementById("copyStatus");
-      try {
-        await navigator.clipboard.writeText(text || "Ei vielä veikkauksia.");
-        status.textContent = "Kopioitu leikepöydälle.";
-      } catch {
-        status.textContent = "Kopiointi ei onnistunut tällä selaimella.";
-      }
-    });
-
-    document.getElementById(
+    document.getElementById("copyBtn").addE
