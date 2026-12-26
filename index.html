@@ -298,7 +298,7 @@
       <!-- 1. Magneettitaulu -->
       <section class="card">
         <h2>1. Magneettikirjaintaulu</h2>
-        <p class="sub">Valitse ensin, mitä nimeä sommittelet. Klikkaa kirjainta pankista siirtääksesi sen riville (tai raahaa tietokoneella).</p>
+        <p class="sub">Valitse ensin, mitä nimeä sommittelet. Pankissa on täsmälleen kunkin nimen kirjaimet ilman ylimääräisiä kirjaimia. Klikkaa kirjainta siirtääksesi sen riville (tai raahaa tietokoneella).</p>
 
         <div class="tabs" role="tablist">
           <button class="tab-btn active" type="button" data-slot="0">1. nimi (kutsumanimi)</button>
@@ -330,18 +330,19 @@
       <!-- 3. Veikkauskirja -->
       <section class="card">
         <h2>3. Jätä oma veikkaus</h2>
-        <p class="sub">Veikkaa kaikkia kolmea nimeä. Veikkaukset tallentuvat yhteiseen listaan, jonka kaikki vieraat näkevät.</p>
+        <p class="sub">Veikkaa kaikkia kolmea nimeä. Veikkaukset tallentuvat tähän selaimeen.</p>
         <form id="guessForm">
-          <input id="guestName" type="text" maxlength="80" placeholder="Nimesi (esim. Mummi)" required style="margin-bottom: 10px;" />
+          <input id="guestName" type="text" placeholder="Nimesi (esim. Mummi)" required style="margin-bottom: 10px;" />
           <div class="form-grid">
-            <input id="guess1" type="text" maxlength="100" placeholder="1. nimi" required />
-            <input id="guess2" type="text" maxlength="100" placeholder="2. nimi" required />
-            <input id="guess3" type="text" maxlength="100" placeholder="3. nimi" required />
+            <input id="guess1" type="text" placeholder="1. nimi" required />
+            <input id="guess2" type="text" placeholder="2. nimi" required />
+            <input id="guess3" type="text" placeholder="3. nimi" required />
           </div>
-          <textarea id="note" maxlength="1000" placeholder="Perustelu tai tervehdys vauvalle (valinnainen)"></textarea>
+          <textarea id="note" placeholder="Perustelu tai tervehdys vauvalle (valinnainen)"></textarea>
           <div class="controls">
             <button class="primary" type="submit">Tallenna veikkaus</button>
             <button id="copyBtn" type="button">Kopioi kooste</button>
+            <button id="resetGuessesBtn" type="button">Tyhjennä lista</button>
             <span id="copyStatus" class="status"></span>
           </div>
         </form>
@@ -351,7 +352,7 @@
       <!-- 4. Juontajan hallinta (lukittu PIN-koodilla) -->
       <section class="card">
         <h2>Juontajan hallinta</h2>
-        <p class="sub">Syötä PIN-koodi vapauttaaksesi vihjeitä yksitellen tai paljastaaksesi nimet. (Oletus-PIN: <strong>2026</strong>, vaihda koodista.)</p>
+        <p class="sub">Syötä PIN-koodi vapauttaaksesi vihjeitä yksitellen tai paljastaaksesi nimet.</p>
 
         <div class="pin-row">
           <input id="hostPinInput" type="password" placeholder="PIN-koodi" inputmode="numeric" />
@@ -377,8 +378,6 @@
     // MUOKATTAVAT ASETUKSET
     // ==============================
     const HOST_PIN = "2026";
-    const SUPABASE_URL = "https://vkwmcgivlewbpmtxqycz.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_GIuSMbACCfslWJjSK3tDYw_POM6zG09";
 
     // Kaikki kolme nimeä (voit vaihtaa vapaasti ennen juhlia)
     const SECRET_NAMES = [
@@ -387,53 +386,61 @@
       "ALEKSANTERI"
     ];
 
-    // Vaikeammat vihjeet (avautuvat tässä järjestyksessä vain juontajan vapauttamina)
+    // Vaikeammat ja täysin paikkansa pitävät vihjeet (avautuvat tässä järjestyksessä vain juontajan vapauttamina)
     const HINTS = [
       {
         label: "1. nimi",
-        text: "Yksi sen kantajista tunnetaan taakan kantamisesta, vaikka nykyään nimi löytyy useammin hyllystä kuin taivaankannelta."
+        text: "Sama sana esiintyy sekä kartastossa että antiikin mytologiassa."
       },
       {
         label: "2. nimi",
-        text: "Kaksi tavua, mutta ei yhtään konsonanttia alussa. Suomalainen klassikko, joka on usein mukana jo onnentoivotuksissa."
+        text: "Neljän kirjaimen suomalainen klassikko, jossa on kaksi eri vokaalia ja yksi kaksoiskonsonantti."
       },
       {
         label: "3. nimi",
-        text: "Pisimmässä nimessä on viisi tavua – se kulkee sujuvasti myös vanhojen hallitsijoiden ja sotapäälliköiden seurassa."
+        text: "Pisimmässä nimessä on viisi tavua – se on historiallisesti kulkenut myös hallitsijoiden seurassa."
       },
       {
         label: "1. nimi",
-        text: "Viisi kirjainta, viimeinen sihahtaa. Konsonanteista kaksi jää loppuun kuin kompassin neula."
+        text: "Ensimmäinen ja neljäs kirjain ovat samoja, ja loppu päättyy s-kirjaimeen."
       },
       {
         label: "2. nimi",
-        text: "Keskellä on kaksoiskonsonantti, ja nimi on sama eteenpäin kuin... no, melkein, mutta alku ja loppu ovat eri vokaalit."
+        text: "Alkaa ja päättyy eri vokaaliin, eikä nimessä ole yhtään konsonanttia alussa tai lopussa."
       },
       {
         label: "3. nimi",
-        text: "Sisältää yhden Suomen kielessä harvinaisemman konsonanttiyhdistelmän, eikä silti ole lainkaan vaikea lausua."
+        text: "Sisältää harvinaisehkon ks-kirjainparin, ja nimen viides kirjain on s."
       }
     ];
-
-    // Kirjainpankki on nyt laajempi ja vaikeampi (samat kirjaimet käytössä eri välilehdillä)
-    const BANK_LETTERS = [
-      "A","A","A","B","E","E","I","I","K","L","L","M",
-      "N","N","O","O","P","R","R","S","S","T","T","U","V"
-    ];
-
-    const STORAGE_KEY_HINTS = "nimiaiset_vihjeet_unlocked_v2";
 
     // ==============================
     // TILA
     // ==============================
+    const STORAGE_KEY_GUESSES = "nimiaiset_veikkaukset_v3";
+    const STORAGE_KEY_HINTS = "nimiaiset_vihjeet_unlocked_v3";
+
     let activeSlot = 0;
     const slotWords = [[], [], []]; // tallennetut kirjaimet kullekin nimelle
+    const slotBanks = SECRET_NAMES.map((name) => {
+      const letters = name.split("").map((ch, idx) => ({ id: `${ch}-${idx}`, letter: ch }));
+      shuffleArray(letters);
+      return letters;
+    });
+
     let unlockedHintCount = loadUnlockedHintCount();
     let hostUnlocked = false;
 
     const targetZone = document.getElementById("targetZone");
     const bankZone = document.getElementById("bankZone");
     const feedback = document.getElementById("lengthFeedback");
+
+    function shuffleArray(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+    }
 
     function loadUnlockedHintCount() {
       const val = parseInt(localStorage.getItem(STORAGE_KEY_HINTS) || "0", 10);
@@ -482,10 +489,9 @@
         targetZone.appendChild(createTile(item.letter, item.id, true));
       });
 
-      BANK_LETTERS.forEach((ch, idx) => {
-        const id = `${ch}-${idx}`;
-        if (!placedIds.has(id)) {
-          bankZone.appendChild(createTile(ch, id, false));
+      slotBanks[activeSlot].forEach((item) => {
+        if (!placedIds.has(item.id)) {
+          bankZone.appendChild(createTile(item.letter, item.id, false));
         }
       });
     }
@@ -531,10 +537,7 @@
     });
 
     document.getElementById("shuffleBtn").addEventListener("click", () => {
-      for (let i = BANK_LETTERS.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [BANK_LETTERS[i], BANK_LETTERS[j]] = [BANK_LETTERS[j], BANK_LETTERS[i]];
-      }
+      shuffleArray(slotBanks[activeSlot]);
       renderBoard();
     });
 
@@ -576,12 +579,18 @@
     // ==============================
     const form = document.getElementById("guessForm");
     const guessesWrap = document.getElementById("guesses");
-    const copyStatus = document.getElementById("copyStatus");
-    let guesses = [];
 
+    function loadGuesses() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_GUESSES) || "[]"); }
+      catch { return []; }
+    }
+    function saveGuesses(list) {
+      localStorage.setItem(STORAGE_KEY_GUESSES, JSON.stringify(list));
+    }
     function renderGuesses() {
+      const list = loadGuesses();
       guessesWrap.innerHTML = "";
-      guesses.forEach((g) => {
+      list.forEach((g) => {
         const item = document.createElement("div");
         item.className = "guess-item";
         item.innerHTML = `
@@ -592,42 +601,13 @@
         guessesWrap.appendChild(item);
       });
     }
-
-    function supabaseHeaders(extra = {}) {
-      return {
-        apikey: SUPABASE_ANON_KEY,
-        "Content-Type": "application/json",
-        ...extra
-      };
-    }
-
-    async function fetchGuesses() {
-      if (SUPABASE_URL.includes("YOUR_PROJECT_ID") || SUPABASE_ANON_KEY.includes("YOUR_")) {
-        throw new Error("Supabasea ei ole vielä määritetty. Aseta projektin URL ja julkinen avain koodin asetuksiin.");
-      }
-
-      const response = await fetch(
-        `${SUPABASE_URL}/rest/v1/guesses?select=guest,g1,g2,g3,note,created_at&order=created_at.desc`,
-        { headers: supabaseHeaders() }
-      );
-      if (!response.ok) {
-        throw new Error(`Veikkausten lataus epäonnistui (${response.status}). Tarkista Supabase-taulun ja RLS-käytäntöjen asetukset.`);
-      }
-      guesses = await response.json();
-      renderGuesses();
-    }
-
-    function showGuessError(error) {
-      copyStatus.textContent = error.message || "Veikkausten tallennus tai lataus epäonnistui.";
-    }
-
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (m) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[m]));
     }
 
-    form.addEventListener("submit", async (e) => {
+    form.addEventListener("submit", (e) => {
       e.preventDefault();
       const guest = document.getElementById("guestName").value.trim();
       const g1 = document.getElementById("guess1").value.trim();
@@ -635,102 +615,23 @@
       const g3 = document.getElementById("guess3").value.trim();
       const note = document.getElementById("note").value.trim();
       if (!guest || !g1 || !g2 || !g3) return;
-      const submitButton = form.querySelector('button[type="submit"]');
-      submitButton.disabled = true;
-      copyStatus.textContent = "Tallennetaan...";
-      try {
-        const response = await fetch(`${SUPABASE_URL}/rest/v1/guesses`, {
-          method: "POST",
-          headers: supabaseHeaders({ Prefer: "return=representation" }),
-          body: JSON.stringify({ guest, g1, g2, g3, note })
-        });
-        if (!response.ok) {
-          throw new Error(`Veikkauksen tallennus epäonnistui (${response.status}). Yritä myöhemmin uudelleen.`);
-        }
-        const [savedGuess] = await response.json();
-        guesses.unshift(savedGuess);
-        copyStatus.textContent = "Veikkaus tallennettu.";
-        form.reset();
-      } catch (error) {
-        showGuessError(error);
-      } finally {
-        submitButton.disabled = false;
-      }
+      const list = loadGuesses();
+      list.unshift({ guest, g1, g2, g3, note });
+      saveGuesses(list);
       renderGuesses();
+      form.reset();
     });
 
     document.getElementById("copyBtn").addEventListener("click", async () => {
-      const text = guesses.map((g) => `${g.guest}: ${g.g1} ${g.g2} ${g.g3}${g.note ? ` (${g.note})` : ""}`).join("\n");
+      const list = loadGuesses();
+      const text = list.map((g) => `${g.guest}: ${g.g1} ${g.g2} ${g.g3}${g.note ? ` (${g.note})` : ""}`).join("\n");
+      const status = document.getElementById("copyStatus");
       try {
         await navigator.clipboard.writeText(text || "Ei vielä veikkauksia.");
-        copyStatus.textContent = "Kopioitu leikepöydälle.";
+        status.textContent = "Kopioitu leikepöydälle.";
       } catch {
-        copyStatus.textContent = "Kopiointi ei onnistunut tällä selaimella.";
+        status.textContent = "Kopiointi ei onnistunut tällä selaimella.";
       }
     });
 
-    // ==============================
-    // JUONTAJAN HALLINTA
-    // ==============================
-    const hostPinInput = document.getElementById("hostPinInput");
-    const unlockHostBtn = document.getElementById("unlockHostBtn");
-    const lockHostBtn = document.getElementById("lockHostBtn");
-    const hostPanel = document.getElementById("hostPanel");
-    const pinStatus = document.getElementById("pinStatus");
-    const revealBox = document.getElementById("revealBox");
-
-    unlockHostBtn.addEventListener("click", () => {
-      if (hostPinInput.value === HOST_PIN) {
-        hostUnlocked = true;
-        hostPanel.style.display = "block";
-        lockHostBtn.style.display = "inline-block";
-        hostPinInput.value = "";
-        pinStatus.textContent = "Hallinta avattu.";
-      } else {
-        pinStatus.textContent = "Väärä PIN-koodi.";
-      }
-    });
-
-    lockHostBtn.addEventListener("click", () => {
-      hostUnlocked = false;
-      hostPanel.style.display = "none";
-      lockHostBtn.style.display = "none";
-      revealBox.style.display = "none";
-      pinStatus.textContent = "Hallinta lukittu.";
-    });
-
-    document.getElementById("releaseNextHintBtn").addEventListener("click", () => {
-      if (!hostUnlocked) return;
-      if (unlockedHintCount < HINTS.length) {
-        unlockedHintCount++;
-        saveUnlockedHintCount();
-        renderHints();
-        pinStatus.textContent = `Vapautettu vihje ${unlockedHintCount}/${HINTS.length}.`;
-      } else {
-        pinStatus.textContent = "Kaikki vihjeet ovat jo auki.";
-      }
-    });
-
-    document.getElementById("resetHintsBtn").addEventListener("click", () => {
-      if (!hostUnlocked) return;
-      unlockedHintCount = 0;
-      saveUnlockedHintCount();
-      renderHints();
-      pinStatus.textContent = "Kaikki vihjeet lukittu uudelleen.";
-    });
-
-    document.getElementById("revealNamesBtn").addEventListener("click", () => {
-      if (!hostUnlocked) return;
-      const open = revealBox.style.display === "block";
-      revealBox.style.display = open ? "none" : "block";
-      revealBox.textContent = `Koko nimi: ${SECRET_NAMES.join(" ")}`;
-    });
-
-    // Käynnistys
-    renderBoard();
-    renderHints();
-    fetchGuesses().catch(showGuessError);
-    window.setInterval(() => fetchGuesses().catch(showGuessError), 15000);
-  </script>
-</body>
-</html>
+    document.getElementById("resetGuessesBtn").addEventListener("click"
