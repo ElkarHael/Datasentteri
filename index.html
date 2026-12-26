@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nimen arvuuttelu – Nimiäiset</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --ink: #1f2421;
+      --muted: #5d6660;
+      --accent: #2c5e4f;
+      --accent-soft: #e6f0ec;
+      --line: #dfe4df;
+      --tile: #fffdf9;
+      --warn: #8c4a27;
+      --warn-soft: #f9efe9;
+      --shadow: 0 8px 24px rgba(24, 34, 29, 0.07);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #fbfaf7, var(--bg));
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 28px 18px 64px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      margin: 0 auto;
+      max-width: 640px;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    h2 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+    }
+    .sub {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    /* Kolmen nimen välilehdet */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      padding: 9px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: #f7f9f8;
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Magneettitaulu */
+    .board-zone {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-height: 78px;
+      padding: 14px;
+      border-radius: 14px;
+      border: 2px dashed #c8d2cb;
+      background: #f9fbfa;
+      align-items: center;
+      align-content: flex-start;
+    }
+    .board-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .tile {
+      user-select: none;
+      touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 54px;
+      border-radius: 12px;
+      background: var(--tile);
+      border: 1px solid #cfd6d0;
+      box-shadow: 0 3px 0 #c5cdc6, 0 6px 12px rgba(0,0,0,0.06);
+      font-weight: 800;
+      font-size: 1.3rem;
+      cursor: grab;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .tile:active { cursor: grabbing; transform: scale(0.96); }
+    .tile.placed {
+      background: var(--accent-soft);
+      border-color: #8eb3a7;
+      color: var(--accent);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      align-items: center;
+    }
+
+    button, input, textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 10px 15px;
+      border-radius: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+    button:hover { background: #f2f5f3; }
+    button:active { transform: translateY(1px); }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover { background: #234c3f; }
+    button.warn {
+      background: var(--warn-soft);
+      border-color: #e4c6b5;
+      color: var(--warn);
+    }
+
+    /* Vihjeet */
+    .hints-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    .hint {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      background: #fcfcfb;
+      min-height: 92px;
+    }
+    .hint.unlocked {
+      border-color: #8eb3a7;
+      background: var(--accent-soft);
+    }
+    .hint-meta {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .hint-body {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .hint.unlocked .hint-body {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    /* Lomake & lista */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 720px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    input, textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: #fcfdfc;
+    }
+    textarea { min-height: 72px; resize: vertical; margin-top: 10px; }
+
+    .guesses {
+      margin-top: 16px;
+      display: grid;
+      gap: 10px;
+    }
+    .guess-item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #fafbfa;
+    }
+    .guess-name { font-weight: 700; }
+    .guess-full { color: var(--accent); font-weight: 600; margin-top: 2px; }
+    .guess-note { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+
+    /* Juontajan paneeli */
+    .host-panel {
+      border: 1px dashed #c8d2cb;
+      background: #fafbf9;
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 12px;
+      display: none;
+    }
+    .reveal-box {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 1.15rem;
+      display: none;
+    }
+    .status {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .pin-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .pin-row input {
+      max-width: 180px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="badge">Nimiäisleikki</div>
+      <h1>Arvaa pojan kaikki kolme nimeä</h1>
+      <p class="lead">
+        Kokeile magneettikirjaimia jokaiselle etunimelle erikseen ja jätä lopuksi oma kolmiosainen veikkauksesi. Vihjeet avautuvat vain juontajan vapauttamina.
+      </p>
+    </header>
+
+    <main class="grid">
+      <!-- 1. Magneettitaulu -->
+      <section class="card">
+        <h2>1. Magneettikirjaintaulu</h2>
+        <p class="sub">Valitse ensin, mitä nimeä sommittelet. Klikkaa kirjainta pankista siirtääksesi sen riville (tai raahaa tietokoneella).</p>
+
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" type="button" data-slot="0">1. nimi (kutsumanimi)</button>
+          <button class="tab-btn" type="button" data-slot="1">2. nimi</button>
+          <button class="tab-btn" type="button" data-slot="2">3. nimi</button>
+        </div>
+
+        <div id="targetZone" class="board-zone" aria-label="Sommittelurivi" data-zone="target"></div>
+
+        <div class="controls">
+          <button id="checkBtn" class="primary" type="button">Tarkista pituus</button>
+          <button id="clearBtn" type="button">Tyhjennä rivi</button>
+          <button id="shuffleBtn" type="button">Sekoita pankki</button>
+          <span id="lengthFeedback" class="status"></span>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <div id="bankZone" class="board-zone" aria-label="Kirjainpankki" data-zone="bank"></div>
+        </div>
+      </section>
+
+      <!-- 2. Vihjeet (vain juontajan vapauttamina) -->
+      <section class="card">
+        <h2>2. Vihjeet</h2>
+        <p class="sub">Vihjeet ovat lukittuina, kunnes juontaja vapauttaa ne alla olevasta hallintapaneelista.</p>
+        <div id="hintsGrid" class="hints-grid"></div>
+      </section>
+
+      <!-- 3. Veikkauskirja -->
+      <section class="card">
+        <h2>3. Jätä oma veikkaus</h2>
+        <p class="sub">Veikkaa kaikkia kolmea nimeä. Veikkaukset tallentuvat tähän selaimeen.</p>
+        <form id="guessForm">
+          <input id="guestName" type="text" placeholder="Nimesi (esim. Mummi)" required style="margin-bottom: 10px;" />
+          <div class="form-grid">
+            <input id="guess1" type="text" placeholder="1. nimi" required />
+            <input id="guess2" type="text" placeholder="2. nimi" required />
+            <input id="guess3" type="text" placeholder="3. nimi" required />
+          </div>
+          <textarea id="note" placeholder="Perustelu tai tervehdys vauvalle (valinnainen)"></textarea>
+          <div class="controls">
+            <button class="primary" type="submit">Tallenna veikkaus</button>
+            <button id="copyBtn" type="button">Kopioi kooste</button>
+            <button id="resetGuessesBtn" type="button">Tyhjennä lista</button>
+            <span id="copyStatus" class="status"></span>
+          </div>
+        </form>
+        <div id="guesses" class="guesses"></div>
+      </section>
+
+      <!-- 4. Juontajan hallinta (lukittu PIN-koodilla) -->
+      <section class="card">
+        <h2>Juontajan hallinta</h2>
+        <p class="sub">Syötä PIN-koodi vapauttaaksesi vihjeitä yksitellen tai paljastaaksesi nimet. (Oletus-PIN: <strong>2026</strong>, vaihda koodista.)</p>
+
+        <div class="pin-row">
+          <input id="hostPinInput" type="password" placeholder="PIN-koodi" inputmode="numeric" />
+          <button id="unlockHostBtn" class="primary" type="button">Avaa hallinta</button>
+          <button id="lockHostBtn" type="button" style="display:none;">Lukitse hallinta</button>
+          <span id="pinStatus" class="status"></span>
+        </div>
+
+        <div id="hostPanel" class="host-panel">
+          <div class="controls" style="margin-top:0;">
+            <button id="releaseNextHintBtn" class="primary" type="button">Vapauta seuraava vihje</button>
+            <button id="resetHintsBtn" class="warn" type="button">Lukitse kaikki vihjeet</button>
+            <button id="revealNamesBtn" type="button">Näytä / piilota nimet</button>
+          </div>
+          <div id="revealBox" class="reveal-box"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // ==============================
+    // MUOKATTAVAT ASETUKSET
+    // ==============================
+    const HOST_PIN = "2026";
+
+    // Kaikki kolme nimeä (voit vaihtaa vapaasti ennen juhlia)
+    const SECRET_NAMES = [
+      "ATLAS",
+      "ONNI",
+      "ALEKSANTERI"
+    ];
+
+    // Vaikeammat vihjeet (avautuvat tässä järjestyksessä vain juontajan vapauttamina)
+    const HINTS = [
+      {
+        label: "1. nimi",
+        text: "Yksi sen kantajista tunnetaan taakan kantamisesta, vaikka nykyään nimi löytyy useammin hyllystä kuin taivaankannelta."
+      },
+      {
+        label: "2. nimi",
+        text: "Kaksi tavua, mutta ei yhtään konsonanttia alussa. Suomalainen klassikko, joka on usein mukana jo onnentoivotuksissa."
+      },
+      {
+        label: "3. nimi",
+        text: "Pisimmässä nimessä on viisi tavua – se kulkee sujuvasti myös vanhojen hallitsijoiden ja sotapäälliköiden seurassa."
+      },
+      {
+        label: "1. nimi",
+        text: "Viisi kirjainta, viimeinen sihahtaa. Konsonanteista kaksi jää loppuun kuin kompassin neula."
+      },
+      {
+        label: "2. nimi",
+        text: "Keskellä on kaksoiskonsonantti, ja nimi on sama eteenpäin kuin... no, melkein, mutta alku ja loppu ovat eri vokaalit."
+      },
+      {
+        label: "3. nimi",
+        text: "Sisältää yhden Suomen kielessä harvinaisemman konsonanttiyhdistelmän, eikä silti ole lainkaan vaikea lausua."
+      }
+    ];
+
+    // Kirjainpankki on nyt laajempi ja vaikeampi (samat kirjaimet käytössä eri välilehdillä)
+    const BANK_LETTERS = [
+      "A","A","A","B","E","E","I","I","K","L","L","M",
+      "N","N","O","O","P","R","R","S","S","T","T","U","V"
+    ];
+
+    const STORAGE_KEY_GUESSES = "nimiaiset_veikkaukset_v2";
+    const STORAGE_KEY_HINTS = "nimiaiset_vihjeet_unlocked_v2";
+
+    // ==============================
+    // TILA
+    // ==============================
+    let activeSlot = 0;
+    const slotWords = [[], [], []]; // tallennetut kirjaimet kullekin nimelle
+    let unlockedHintCount = loadUnlockedHintCount();
+    let hostUnlocked = false;
+
+    const targetZone = document.getElementById("targetZone");
+    const bankZone = document.getElementById("bankZone");
+    const feedback = document.getElementById("lengthFeedback");
+
+    function loadUnlockedHintCount() {
+      const val = parseInt(localStorage.getItem(STORAGE_KEY_HINTS) || "0", 10);
+      return Number.isFinite(val) ? Math.max(0, Math.min(val, HINTS.length)) : 0;
+    }
+    function saveUnlockedHintCount() {
+      localStorage.setItem(STORAGE_KEY_HINTS, String(unlockedHintCount));
+    }
+
+    // ==============================
+    // MAGNEETTITAULU
+    // ==============================
+    function createTile(letter, id, isPlaced) {
+      const el = document.createElement("div");
+      el.className = "tile" + (isPlaced ? " placed" : "");
+      el.textContent = letter;
+      el.draggable = true;
+      el.dataset.id = id;
+      el.dataset.letter = letter;
+
+      el.addEventListener("click", () => {
+        if (el.parentElement === bankZone) {
+          slotWords[activeSlot].push({ id, letter });
+          renderBoard();
+        } else {
+          const idx = slotWords[activeSlot].findIndex((item) => item.id === id);
+          if (idx > -1) slotWords[activeSlot].splice(idx, 1);
+          renderBoard();
+        }
+        feedback.textContent = "";
+      });
+
+      el.addEventListener("dragstart", (e) => {
+        e.dataTransfer.setData("text/plain", id);
+      });
+      return el;
+    }
+
+    function renderBoard() {
+      targetZone.innerHTML = "";
+      bankZone.innerHTML = "";
+
+      const placedIds = new Set(slotWords[activeSlot].map((i) => i.id));
+
+      slotWords[activeSlot].forEach((item) => {
+        targetZone.appendChild(createTile(item.letter, item.id, true));
+      });
+
+      BANK_LETTERS.forEach((ch, idx) => {
+        const id = `${ch}-${idx}`;
+        if (!placedIds.has(id)) {
+          bankZone.appendChild(createTile(ch, id, false));
+        }
+      });
+    }
+
+    [targetZone, bankZone].forEach((zone) => {
+      zone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        zone.classList.add("drag-over");
+      });
+      zone.addEventListener("dragleave", () => zone.classList.remove("drag-over"));
+      zone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zone.classList.remove("drag-over");
+        const id = e.dataTransfer.getData("text/plain");
+        const tile = document.querySelector(`[data-id="${id}"]`);
+        if (!tile) return;
+
+        const exists = slotWords[activeSlot].findIndex((i) => i.id === id);
+        if (zone === targetZone && exists === -1) {
+          slotWords[activeSlot].push({ id, letter: tile.dataset.letter });
+        } else if (zone === bankZone && exists > -1) {
+          slotWords[activeSlot].splice(exists, 1);
+        }
+        renderBoard();
+        feedback.textContent = "";
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeSlot = parseInt(btn.dataset.slot, 10);
+        feedback.textContent = "";
+        renderBoard();
+      });
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      slotWords[activeSlot] = [];
+      feedback.textContent = "";
+      renderBoard();
+    });
+
+    document.getElementById("shuffleBtn").addEventListener("click", () => {
+      for (let i = BANK_LETTERS.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [BANK_LETTERS[i], BANK_LETTERS[j]] = [BANK_LETTERS[j], BANK_LETTERS[i]];
+      }
+      renderBoard();
+    });
+
+    document.getElementById("checkBtn").addEventListener("click", () => {
+      const word = slotWords[activeSlot].map((i) => i.letter).join("");
+      const targetLen = SECRET_NAMES[activeSlot].length;
+      if (!word) {
+        feedback.textContent = "Aseta ensin kirjaimia riville.";
+        return;
+      }
+      if (word.length === targetLen) {
+        feedback.textContent = `Rivissä "${word}" – kirjainmäärä täsmää (${word.length} kirjainta).`;
+      } else {
+        feedback.textContent = `Rivissä "${word}" (${word.length} kirjainta) – pituus ei vielä täsmää.`;
+      }
+    });
+
+    // ==============================
+    // VIHJEET
+    // ==============================
+    const hintsGrid = document.getElementById("hintsGrid");
+
+    function renderHints() {
+      hintsGrid.innerHTML = "";
+      HINTS.forEach((h, i) => {
+        const isUnlocked = i < unlockedHintCount;
+        const card = document.createElement("div");
+        card.className = "hint" + (isUnlocked ? " unlocked" : "");
+        card.innerHTML = `
+          <div class="hint-meta">Vihje ${i + 1} · ${escapeHtml(h.label)}</div>
+          <div class="hint-body">${isUnlocked ? escapeHtml(h.text) : "Lukittu – odottaa juontajan vapautusta."}</div>
+        `;
+        hintsGrid.appendChild(card);
+      });
+    }
+
+    // ==============================
+    // VEIKKAUKSET
+    // ==============================
+    const form = document.getElementById("guessForm");
+    const guessesWrap = document.getElementById("guesses");
+
+    function loadGuesses() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_GUESSES) || "[]"); }
+      catch { return []; }
+    }
+    function saveGuesses(list) {
+      localStorage.setItem(STORAGE_KEY_GUESSES, JSON.stringify(list));
+    }
+    function renderGuesses() {
+      const list = loadGuesses();
+      guessesWrap.innerHTML = "";
+      list.forEach((g) => {
+        const item = document.createElement("div");
+        item.className = "guess-item";
+        item.innerHTML = `
+          <div class="guess-name">${escapeHtml(g.guest)}</div>
+          <div class="guess-full">${escapeHtml(g.g1)} ${escapeHtml(g.g2)} ${escapeHtml(g.g3)}</div>
+          ${g.note ? `<div class="guess-note">${escapeHtml(g.note)}</div>` : ""}
+        `;
+        guessesWrap.appendChild(item);
+      });
+    }
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const guest = document.getElementById("guestName").value.trim();
+      const g1 = document.getElementById("guess1").value.trim();
+      const g2 = document.getElementById("guess2").value.trim();
+      const g3 = document.getElementById("guess3").value.trim();
+      const note = document.getElementById("note").value.trim();
+      if (!guest || !g1 || !g2 || !g3) return;
+      const list = loadGuesses();
+      list.unshift({ guest, g1, g2, g3, note });
+      saveGuesses(list);
+      renderGuesses();
+      form.reset();
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      const list = loadGuesses();
+      const text = list.map((g) => `${g.guest}: ${g.g1} ${g.g2} ${g.g3}${g.note ? ` (${g.note})` : ""}`).join("\n");
+      const status = document.getElementById("copyStatus");
+      try {
+        await navigator.clipboard.writeText(text || "Ei vielä veikkauksia.");
+        status.textContent = "Kopioitu leikepöydälle.";
+      } catch {
+        status.textContent = "Kopiointi ei onnistunut tällä selaimella.";
+      }
+    });
+
+    document.getElementById("resetGuessesBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY_GUESSES);
+      renderGuesses();
+    });
+
+    // ==============================
+    // JUONTAJAN HALLINTA
+    // ==============================
+    const hostPinInput = document.getElementById("hostPinInput");
+    const unlockHostBtn = document.getElementById("unlockHostBtn");
+    const lockHostBtn = document.getElementById("lockHostBtn");
+    const hostPanel = document.getElementById("hostPanel");
+    const pinStatus = document.getElementById("pinStatus");
+    const revealBox = document.getElementById("revealBox");
+
+    unlockHostBtn.addEventListener("click", () => {
+      if (hostPinInput.value === HOST_PIN) {
+        hostUnlocked = true;
+        hostPanel.style.display = "block";
+        lockHostBtn.style.display = "inline-block";
+        hostPinInput.value = "";
+        pinStatus.textContent = "Hallinta avattu.";
+      } else {
+        pinStatus.textContent = "Väärä PIN-koodi.";
+      }
+    });
+
+    lockHostBtn.addEventListener("click", () => {
+      hostUnlocked = false;
+      hostPanel.style.display = "none";
+      lockHostBtn.style.display = "none";
+      revealBox.style.display = "none";
+      pinStatus.textContent = "Hallinta lukittu.";
+    });
+
+    document.getElementById("releaseNextHintBtn").addEventListener("click", () => {
+      if (!hostUnlocked) return;
+      if (unlockedHintCount < HINTS.length) {
+        unlockedHintCount++;
+        saveUnlockedHintCount();
+        renderHints();
+        pinStatus.textContent = `Vapautettu vihje ${unlockedHintCount}/${HINTS.length}.`;
+      } else {
+        pinStatus.textContent = "Kaikki vihjeet ovat jo auki.";
+      }
+    });
+
+    document.getElementById("resetHintsBtn").addEventListener("click", () => {
+      if (!hostUnlocked) return;
+      unlockedHintCount = 0;
+      saveUnlockedHintCount();
+      renderHints();
+      pinStatus.textContent = "Kaikki vihjeet lukittu uudelleen.";
+    });
+
+    document.getElementById("revealNamesBtn").addEventListener("click", () => {
+      if (!hostUnlocked) return;
+      const open = revealBox.style.display === "block";
+      revealBox.style.display = open ? "none" : "block";
+      revealBox.textContent = `Koko nimi: ${SECRET_NAMES.join(" ")}`;
+    });
+
+    // Käynnistys
+    renderBoard();
+    renderHints();
+    renderGuesses();
+  </script>
+</body>
+</html>
