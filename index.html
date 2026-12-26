@@ -647,4 +647,84 @@
       form.reset();
     });
 
-    document.getElementById("copyBtn").addE
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      const list = loadGuesses();
+      const text = list.map((g) => `${g.guest}: ${g.g1} ${g.g2} ${g.g3}${g.note ? ` (${g.note})` : ""}`).join("\n");
+      const status = document.getElementById("copyStatus");
+      try {
+        await navigator.clipboard.writeText(text || "Ei vielä veikkauksia.");
+        status.textContent = "Kopioitu leikepöydälle.";
+      } catch {
+        status.textContent = "Kopiointi ei onnistunut tällä selaimella.";
+      }
+    });
+
+    document.getElementById("resetGuessesBtn").addEventListener("click", () => {
+      safeStorageRemove(STORAGE_KEY_GUESSES);
+      renderGuesses();
+    });
+
+    // ==============================
+    // JUONTAJAN HALLINTA
+    // ==============================
+    const hostPinInput = document.getElementById("hostPinInput");
+    const unlockHostBtn = document.getElementById("unlockHostBtn");
+    const lockHostBtn = document.getElementById("lockHostBtn");
+    const hostPanel = document.getElementById("hostPanel");
+    const pinStatus = document.getElementById("pinStatus");
+    const revealBox = document.getElementById("revealBox");
+
+    unlockHostBtn.addEventListener("click", () => {
+      if (hostPinInput.value === HOST_PIN) {
+        hostUnlocked = true;
+        hostPanel.style.display = "block";
+        lockHostBtn.style.display = "inline-block";
+        hostPinInput.value = "";
+        pinStatus.textContent = "Hallinta avattu.";
+      } else {
+        pinStatus.textContent = "Väärä PIN-koodi.";
+      }
+    });
+
+    lockHostBtn.addEventListener("click", () => {
+      hostUnlocked = false;
+      hostPanel.style.display = "none";
+      lockHostBtn.style.display = "none";
+      revealBox.style.display = "none";
+      pinStatus.textContent = "Hallinta lukittu.";
+    });
+
+    document.getElementById("releaseNextHintBtn").addEventListener("click", () => {
+      if (!hostUnlocked) return;
+      if (unlockedHintCount < HINTS.length) {
+        unlockedHintCount++;
+        saveUnlockedHintCount();
+        renderHints();
+        pinStatus.textContent = `Vapautettu vihje ${unlockedHintCount}/${HINTS.length}.`;
+      } else {
+        pinStatus.textContent = "Kaikki vihjeet ovat jo auki.";
+      }
+    });
+
+    document.getElementById("resetHintsBtn").addEventListener("click", () => {
+      if (!hostUnlocked) return;
+      unlockedHintCount = 0;
+      saveUnlockedHintCount();
+      renderHints();
+      pinStatus.textContent = "Kaikki vihjeet lukittu uudelleen.";
+    });
+
+    document.getElementById("revealNamesBtn").addEventListener("click", () => {
+      if (!hostUnlocked) return;
+      const open = revealBox.style.display === "block";
+      revealBox.style.display = open ? "none" : "block";
+      revealBox.textContent = `Koko nimi: ${SECRET_NAMES.join(" ")}`;
+    });
+
+    // Käynnistys
+    renderBoard();
+    renderHints();
+    renderGuesses();
+  </script>
+</body>
+</html>
