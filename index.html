@@ -442,9 +442,21 @@
     function supabaseHeaders(extra = {}) {
       return {
         apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         "Content-Type": "application/json",
         ...extra
       };
+    }
+
+    async function supabaseError(response, action) {
+      let detail = "";
+      try {
+        const body = await response.json();
+        detail = body.message || body.details || body.hint || "";
+      } catch {
+        // The API may return a non-JSON error body.
+      }
+      return new Error(`${action} (${response.status})${detail ? `: ${detail}` : "."}`);
     }
 
     // ==============================
@@ -583,7 +595,7 @@
         { headers: supabaseHeaders() }
       );
       if (!response.ok) {
-        throw new Error(`Vihjeiden tilan lataus epäonnistui (${response.status}).`);
+        throw await supabaseError(response, "Vihjeiden tilan lataus epäonnistui");
       }
       const [state] = await response.json();
       if (!state) {
@@ -605,7 +617,7 @@
         }
       );
       if (!response.ok) {
-        throw new Error(`Vihjeen tallennus epäonnistui (${response.status}).`);
+        throw await supabaseError(response, "Vihjeen tallennus epäonnistui");
       }
       const [state] = await response.json();
       if (!state) {
@@ -635,7 +647,7 @@
         { headers: supabaseHeaders() }
       );
       if (!response.ok) {
-        throw new Error(`Veikkausten lataus epäonnistui (${response.status}).`);
+        throw await supabaseError(response, "Veikkausten lataus epäonnistui");
       }
       guesses = await response.json();
       renderGuesses();
@@ -678,7 +690,7 @@
           body: JSON.stringify({ guest, g1, g2, g3, note })
         });
         if (!response.ok) {
-          throw new Error(`Veikkauksen tallennus epäonnistui (${response.status}).`);
+          throw await supabaseError(response, "Veikkauksen tallennus epäonnistui");
         }
         const [savedGuess] = await response.json();
         guesses.unshift(savedGuess);
