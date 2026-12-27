@@ -752,7 +752,7 @@
           pinStatus.textContent = `Vapautettu vihje ${unlockedHintCount}/${HINTS.length}.`;
         } catch (error) {
           showHintSyncError(error);
-          pinStatus.textContent = "Vihjeen tallennus epäonnistui.";
+          pinStatus.textContent = error.message || "Vihjeen tallennus epäonnistui.";
         }
       } else {
         pinStatus.textContent = "Kaikki vihjeet ovat jo auki.";
@@ -766,7 +766,7 @@
         pinStatus.textContent = "Kaikki vihjeet lukittu uudelleen.";
       } catch (error) {
         showHintSyncError(error);
-        pinStatus.textContent = "Vihjeiden lukitseminen epäonnistui.";
+        pinStatus.textContent = error.message || "Vihjeiden lukitseminen epäonnistui.";
       }
     });
 
