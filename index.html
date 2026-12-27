@@ -279,6 +279,7 @@
       padding: 12px 15px;
       background: #f5f9f7;
     }
+    .guess-item .controls { margin-top: 10px; }
     .guess-name { font-weight: 700; color: var(--ink); }
     .guess-full { color: var(--accent); font-weight: 600; margin-top: 2px; }
     .guess-note { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
@@ -677,7 +678,7 @@
 
     async function fetchGuesses() {
       const response = await fetch(
-        `${SUPABASE_URL}/rest/v1/guesses?select=guest,g1,g2,g3,note,created_at&order=created_at.desc`,
+        `${SUPABASE_URL}/rest/v1/guesses?select=id,guest,g1,g2,g3,note,created_at&order=created_at.desc`,
         { headers: supabaseHeaders() }
       );
       if (!response.ok) {
@@ -696,9 +697,33 @@
           <div class="guess-name">${escapeHtml(g.guest)}</div>
           <div class="guess-full">${escapeHtml(g.g1)} ${escapeHtml(g.g2)} ${escapeHtml(g.g3)}</div>
           ${g.note ? `<div class="guess-note">${escapeHtml(g.note)}</div>` : ""}
+          ${hostUnlocked ? `<div class="controls"><button class="warn delete-guess" type="button" data-guess-id="${escapeHtml(g.id)}">Poista veikkaus</button></div>` : ""}
         `;
         guessesWrap.appendChild(item);
       });
+      guessesWrap.querySelectorAll(".delete-guess").forEach((button) => {
+        button.addEventListener("click", () => deleteGuess(button.dataset.guessId, button));
+      });
+    }
+
+    async function deleteGuess(id, button) {
+      if (!hostUnlocked || !window.confirm("Poistetaanko tämä veikkaus ja mahdollinen tervehdys?")) return;
+      button.disabled = true;
+      try {
+        const response = await fetch(
+          `${SUPABASE_URL}/rest/v1/guesses?id=eq.${encodeURIComponent(id)}`,
+          { method: "DELETE", headers: supabaseHeaders() }
+        );
+        if (!response.ok) {
+          throw await supabaseError(response, "Veikkauksen poisto epäonnistui");
+        }
+        guesses = guesses.filter((guess) => String(guess.id) !== String(id));
+        renderGuesses();
+        pinStatus.textContent = "Veikkaus ja tervehdys poistettu.";
+      } catch (error) {
+        button.disabled = false;
+        pinStatus.textContent = error.message || "Veikkauksen poisto epäonnistui.";
+      }
     }
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (m) => ({
@@ -764,6 +789,7 @@
         hostPanel.style.display = "block";
         lockHostBtn.style.display = "inline-block";
         hostPinInput.value = "";
+        renderGuesses();
         pinStatus.textContent = "Hallinta avattu.";
       } else {
         pinStatus.textContent = "Väärä PIN-koodi.";
@@ -775,6 +801,7 @@
       hostPanel.style.display = "none";
       lockHostBtn.style.display = "none";
       revealBox.style.display = "none";
+      renderGuesses();
       pinStatus.textContent = "Hallinta lukittu.";
     });
 

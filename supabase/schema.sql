@@ -10,8 +10,8 @@ create table if not exists public.guesses (
 
 alter table public.guesses enable row level security;
 
-grant select, insert on public.guesses to anon;
-revoke update, delete, truncate on public.guesses from anon;
+grant select, insert, delete on public.guesses to anon;
+revoke update, truncate on public.guesses from anon;
 
 drop policy if exists "Anyone can view guesses" on public.guesses;
 create policy "Anyone can view guesses"
@@ -24,6 +24,12 @@ create policy "Anyone can submit guesses"
   on public.guesses for insert
   to anon
   with check (true);
+
+drop policy if exists "Anyone can delete guesses" on public.guesses;
+create policy "Anyone can delete guesses"
+  on public.guesses for delete
+  to anon
+  using (true);
 
 create table if not exists public.game_state (
   id smallint primary key default 1 check (id = 1),
