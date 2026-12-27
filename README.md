@@ -1,5 +1,5 @@
 # Datasentteri
-Nimiäisleikki selaimessa. Vastaukset tallennetaan Supabaseen, ja kaikki vieraat näkevät yhteisen listan.
+Nimiäisleikki selaimessa. Veikkaukset ja vapautettujen vihjeiden tila tallennetaan Supabaseen, ja ne synkronoituvat kaikille vieraille.
 
 ## Supabase-asennus
 
@@ -8,3 +8,5 @@ Nimiäisleikki selaimessa. Vastaukset tallennetaan Supabaseen, ja kaikki vieraat
 3. GitHub Pages julkaisee sivun repoon tehtyjen muutosten jälkeen.
 
 Älä koskaan lisää `service_role`-avainta selaimessa käytettävään tiedostoon. Supabase-taulussa on RLS käytössä: vierailijat voivat lukea ja lisätä veikkauksia, mutta eivät muokata tai poistaa niitä. Nimet, veikkaukset ja mahdolliset tervehdykset näkyvät julkisesti sivulla. Voit poistaa vastaukset Supabasen Table Editorista.
+
+Vihjeiden avaus tallennetaan `game_state`-tauluun ja sivu tarkistaa muutokset 15 sekunnin välein. Pelin juontajan PIN tarkistetaan selaimessa, joten se ei ole vahva tietoturvaraja: julkista sivua käyttävä voi halutessaan muuttaa vihjeiden tilaa suoraan Supabase API:n kautta.

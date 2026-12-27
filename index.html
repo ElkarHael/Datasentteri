@@ -323,26 +323,26 @@
       <!-- 2. Vihjeet (vain juontajan vapauttamina) -->
       <section class="card">
         <h2>2. Vihjeet</h2>
-        <p class="sub">Vihjeet ovat lukittuina, kunnes juontaja vapauttaa ne alla olevasta hallintapaneelista.</p>
+        <p class="sub">Vihjeet avautuvat kaikille vieraille, kun juontaja vapauttaa ne.</p>
         <div id="hintsGrid" class="hints-grid"></div>
+        <p id="hintSyncStatus" class="status" aria-live="polite"></p>
       </section>
 
       <!-- 3. Veikkauskirja -->
       <section class="card">
         <h2>3. Jätä oma veikkaus</h2>
-        <p class="sub">Veikkaa kaikkia kolmea nimeä. Veikkaukset tallentuvat tähän selaimeen.</p>
+        <p class="sub">Veikkaa kaikkia kolmea nimeä. Vastaukset tallentuvat yhteiseen listaan, jonka vieraat näkevät.</p>
         <form id="guessForm">
-          <input id="guestName" type="text" placeholder="Nimesi (esim. Mummi)" required style="margin-bottom: 10px;" />
+          <input id="guestName" type="text" maxlength="80" placeholder="Nimesi (esim. Mummi)" required style="margin-bottom: 10px;" />
           <div class="form-grid">
-            <input id="guess1" type="text" placeholder="1. nimi" required />
-            <input id="guess2" type="text" placeholder="2. nimi" required />
-            <input id="guess3" type="text" placeholder="3. nimi" required />
+            <input id="guess1" type="text" maxlength="100" placeholder="1. nimi" required />
+            <input id="guess2" type="text" maxlength="100" placeholder="2. nimi" required />
+            <input id="guess3" type="text" maxlength="100" placeholder="3. nimi" required />
           </div>
-          <textarea id="note" placeholder="Perustelu tai tervehdys vauvalle (valinnainen)"></textarea>
+          <textarea id="note" maxlength="1000" placeholder="Perustelu tai tervehdys vauvalle (valinnainen)"></textarea>
           <div class="controls">
             <button class="primary" type="submit">Tallenna veikkaus</button>
             <button id="copyBtn" type="button">Kopioi kooste</button>
-            <button id="resetGuessesBtn" type="button">Tyhjennä lista</button>
             <span id="copyStatus" class="status"></span>
           </div>
         </form>
@@ -378,6 +378,8 @@
     // MUOKATTAVAT ASETUKSET
     // ==============================
     const HOST_PIN = "2026";
+    const SUPABASE_URL = "https://vkwmcgivlewbpmtxqycz.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_GIuSMbACCfslWJjSK3tDYw_POM6zG09";
 
     // Kaikki kolme nimeä (voit vaihtaa vapaasti ennen juhlia)
     const SECRET_NAMES = [
@@ -417,14 +419,10 @@
     // ==============================
     // TILA
     // ==============================
-    const STORAGE_KEY_GUESSES = "nimiaiset_veikkaukset_v3";
-    const STORAGE_KEY_HINTS = "nimiaiset_vihjeet_unlocked_v3";
-
     let activeSlot = 0;
     const slotWords = [[], [], []]; // tallennetut kirjaimet kullekin nimelle
     let sharedBank = [];
-
-    let unlockedHintCount = loadUnlockedHintCount();
+    let unlockedHintCount = 0;
     let hostUnlocked = false;
 
     const targetZone = document.getElementById("targetZone");
@@ -441,35 +439,12 @@
     sharedBank = SECRET_NAMES.join("").split("").map((ch, idx) => ({ id: `L-${idx}-${ch}`, letter: ch }));
     shuffleArray(sharedBank);
 
-    function safeStorageGet(key, fallback = "") {
-      try {
-        return window.localStorage.getItem(key) ?? fallback;
-      } catch {
-        return fallback;
-      }
-    }
-    function safeStorageSet(key, value) {
-      try {
-        window.localStorage.setItem(key, value);
-      } catch {
-        // Ohita jos selain estää localStoragen
-      }
-    }
-    function safeStorageRemove(key) {
-      try {
-        window.localStorage.removeItem(key);
-      } catch {
-        // Ohita jos selain estää localStoragen
-      }
-    }
-
-    function loadUnlockedHintCount() {
-      const raw = safeStorageGet(STORAGE_KEY_HINTS, "0");
-      const val = parseInt(raw, 10);
-      return Number.isFinite(val) ? Math.max(0, Math.min(val, HINTS.length)) : 0;
-    }
-    function saveUnlockedHintCount() {
-      safeStorageSet(STORAGE_KEY_HINTS, String(unlockedHintCount));
+    function supabaseHeaders(extra = {}) {
+      return {
+        apikey: SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+        ...extra
+      };
     }
 
     // ==============================
@@ -584,6 +559,8 @@
     // VIHJEET
     // ==============================
     const hintsGrid = document.getElementById("hintsGrid");
+    const hintSyncStatus = document.getElementById("hintSyncStatus");
+    let hintRefreshVersion = 0;
 
     function renderHints() {
       hintsGrid.innerHTML = "";
@@ -599,23 +576,74 @@
       });
     }
 
+    async function fetchSharedHintCount() {
+      const requestVersion = ++hintRefreshVersion;
+      const response = await fetch(
+        `${SUPABASE_URL}/rest/v1/game_state?select=unlocked_hint_count&id=eq.1`,
+        { headers: supabaseHeaders() }
+      );
+      if (!response.ok) {
+        throw new Error(`Vihjeiden tilan lataus epäonnistui (${response.status}).`);
+      }
+      const [state] = await response.json();
+      if (!state) {
+        throw new Error("Supabasen game_state-taulu puuttuu tai sen alkutilaa ei ole luotu.");
+      }
+      if (requestVersion !== hintRefreshVersion) return;
+      unlockedHintCount = Math.max(0, Math.min(Number(state.unlocked_hint_count) || 0, HINTS.length));
+      renderHints();
+      hintSyncStatus.textContent = "";
+    }
+
+    async function saveSharedHintCount(count) {
+      const response = await fetch(
+        `${SUPABASE_URL}/rest/v1/game_state?id=eq.1`,
+        {
+          method: "PATCH",
+          headers: supabaseHeaders({ Prefer: "return=representation" }),
+          body: JSON.stringify({ unlocked_hint_count: count, updated_at: new Date().toISOString() })
+        }
+      );
+      if (!response.ok) {
+        throw new Error(`Vihjeen tallennus epäonnistui (${response.status}).`);
+      }
+      const [state] = await response.json();
+      if (!state) {
+        throw new Error("Vihjeiden tilaa ei löytynyt Supabasesta. Aja päivitetty schema.sql.");
+      }
+      hintRefreshVersion++;
+      unlockedHintCount = Number(state.unlocked_hint_count);
+      renderHints();
+      hintSyncStatus.textContent = "";
+    }
+
+    function showHintSyncError(error) {
+      hintSyncStatus.textContent = error.message || "Vihjeiden synkronointi epäonnistui.";
+    }
+
     // ==============================
     // VEIKKAUKSET
     // ==============================
     const form = document.getElementById("guessForm");
     const guessesWrap = document.getElementById("guesses");
+    const copyStatus = document.getElementById("copyStatus");
+    let guesses = [];
 
-    function loadGuesses() {
-      try { return JSON.parse(safeStorageGet(STORAGE_KEY_GUESSES, "[]")); }
-      catch { return []; }
+    async function fetchGuesses() {
+      const response = await fetch(
+        `${SUPABASE_URL}/rest/v1/guesses?select=guest,g1,g2,g3,note,created_at&order=created_at.desc`,
+        { headers: supabaseHeaders() }
+      );
+      if (!response.ok) {
+        throw new Error(`Veikkausten lataus epäonnistui (${response.status}).`);
+      }
+      guesses = await response.json();
+      renderGuesses();
     }
-    function saveGuesses(list) {
-      safeStorageSet(STORAGE_KEY_GUESSES, JSON.stringify(list));
-    }
+
     function renderGuesses() {
-      const list = loadGuesses();
       guessesWrap.innerHTML = "";
-      list.forEach((g) => {
+      guesses.forEach((g) => {
         const item = document.createElement("div");
         item.className = "guess-item";
         item.innerHTML = `
@@ -632,7 +660,7 @@
       }[m]));
     }
 
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const guest = document.getElementById("guestName").value.trim();
       const g1 = document.getElementById("guess1").value.trim();
@@ -640,28 +668,38 @@
       const g3 = document.getElementById("guess3").value.trim();
       const note = document.getElementById("note").value.trim();
       if (!guest || !g1 || !g2 || !g3) return;
-      const list = loadGuesses();
-      list.unshift({ guest, g1, g2, g3, note });
-      saveGuesses(list);
+      const submitButton = form.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      copyStatus.textContent = "Tallennetaan...";
+      try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/guesses`, {
+          method: "POST",
+          headers: supabaseHeaders({ Prefer: "return=representation" }),
+          body: JSON.stringify({ guest, g1, g2, g3, note })
+        });
+        if (!response.ok) {
+          throw new Error(`Veikkauksen tallennus epäonnistui (${response.status}).`);
+        }
+        const [savedGuess] = await response.json();
+        guesses.unshift(savedGuess);
+        form.reset();
+        copyStatus.textContent = "Veikkaus tallennettu.";
+      } catch (error) {
+        copyStatus.textContent = error.message || "Veikkauksen tallennus epäonnistui.";
+      } finally {
+        submitButton.disabled = false;
+      }
       renderGuesses();
-      form.reset();
     });
 
     document.getElementById("copyBtn").addEventListener("click", async () => {
-      const list = loadGuesses();
-      const text = list.map((g) => `${g.guest}: ${g.g1} ${g.g2} ${g.g3}${g.note ? ` (${g.note})` : ""}`).join("\n");
-      const status = document.getElementById("copyStatus");
+      const text = guesses.map((g) => `${g.guest}: ${g.g1} ${g.g2} ${g.g3}${g.note ? ` (${g.note})` : ""}`).join("\n");
       try {
         await navigator.clipboard.writeText(text || "Ei vielä veikkauksia.");
-        status.textContent = "Kopioitu leikepöydälle.";
+        copyStatus.textContent = "Kopioitu leikepöydälle.";
       } catch {
-        status.textContent = "Kopiointi ei onnistunut tällä selaimella.";
+        copyStatus.textContent = "Kopiointi ei onnistunut tällä selaimella.";
       }
-    });
-
-    document.getElementById("resetGuessesBtn").addEventListener("click", () => {
-      safeStorageRemove(STORAGE_KEY_GUESSES);
-      renderGuesses();
     });
 
     // ==============================
@@ -694,24 +732,30 @@
       pinStatus.textContent = "Hallinta lukittu.";
     });
 
-    document.getElementById("releaseNextHintBtn").addEventListener("click", () => {
+    document.getElementById("releaseNextHintBtn").addEventListener("click", async () => {
       if (!hostUnlocked) return;
       if (unlockedHintCount < HINTS.length) {
-        unlockedHintCount++;
-        saveUnlockedHintCount();
-        renderHints();
-        pinStatus.textContent = `Vapautettu vihje ${unlockedHintCount}/${HINTS.length}.`;
+        try {
+          await saveSharedHintCount(unlockedHintCount + 1);
+          pinStatus.textContent = `Vapautettu vihje ${unlockedHintCount}/${HINTS.length}.`;
+        } catch (error) {
+          showHintSyncError(error);
+          pinStatus.textContent = "Vihjeen tallennus epäonnistui.";
+        }
       } else {
         pinStatus.textContent = "Kaikki vihjeet ovat jo auki.";
       }
     });
 
-    document.getElementById("resetHintsBtn").addEventListener("click", () => {
+    document.getElementById("resetHintsBtn").addEventListener("click", async () => {
       if (!hostUnlocked) return;
-      unlockedHintCount = 0;
-      saveUnlockedHintCount();
-      renderHints();
-      pinStatus.textContent = "Kaikki vihjeet lukittu uudelleen.";
+      try {
+        await saveSharedHintCount(0);
+        pinStatus.textContent = "Kaikki vihjeet lukittu uudelleen.";
+      } catch (error) {
+        showHintSyncError(error);
+        pinStatus.textContent = "Vihjeiden lukitseminen epäonnistui.";
+      }
     });
 
     document.getElementById("revealNamesBtn").addEventListener("click", () => {
@@ -724,7 +768,16 @@
     // Käynnistys
     renderBoard();
     renderHints();
-    renderGuesses();
+    fetchSharedHintCount().catch(showHintSyncError);
+    fetchGuesses().catch((error) => {
+      copyStatus.textContent = error.message || "Veikkausten lataus epäonnistui.";
+    });
+    window.setInterval(() => {
+      fetchSharedHintCount().catch(showHintSyncError);
+      fetchGuesses().catch((error) => {
+        copyStatus.textContent = error.message || "Veikkausten lataus epäonnistui.";
+      });
+    }, 15000);
   </script>
 </body>
 </html>
